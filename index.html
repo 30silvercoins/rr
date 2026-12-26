@@ -66,6 +66,10 @@ header{align-items:center;border-bottom:1.5px solid var(--ink);background:#f3ead
 .paper{background:#f7f0dc;box-shadow:4px 4px 0 #48b5a666}
 @media(max-width:700px){header .cta{order:3;width:100%;text-align:center}.home main{height:calc(100dvh - 8rem);min-height:34rem;padding:.5rem}.desk{flex-direction:column}#tray{flex:0 1 auto;max-height:62%;width:100%}.home h1{font-size:1.3rem}.note{display:none}}
 header{max-width:none}#find{width:min(24rem,100%)}
+.desk{position:relative}#shut{position:absolute;top:.5rem;left:0;background:#fdf27a}#shut[hidden]{display:none}.home main.open h1{font-size:1.1rem}.home main.open>p{display:none}
+.tree .paper{margin-bottom:.6rem}.paper{display:block;padding:1.1rem 1.3rem}.paper h2,.paper h4{margin:.2rem 0 .4rem}.paper h4 a{color:var(--ink)}.paper p{margin:.5rem 0;max-width:75ch}
+.chips,.acts{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.6rem 0}.chips span{border:1px solid var(--ink);padding:0 .5rem;font-size:.8rem}
+.sum{background:var(--ink);color:#fff;border:1.5px solid var(--ink);padding:.45rem .9rem;font-weight:700}.sum:disabled{opacity:.5}.out h4{margin-top:1rem}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body>
 <header><a href="#" style="color:inherit"><b>THE STRANGE INDEX</b></a><nav><a href="#">Home</a><a href="#saved">Reading list</a><a href="#search">Search</a></nav><a class="cta" href="#trending">Explore what’s trending ↗</a></header>
@@ -81,14 +85,15 @@ let saved=load("saved"),seen=load("seen"),shown=[],turn=0,drawer=-1,depth=-1,sta
 const cache=new Map(),spot={};
 const link=u=>/^https?:/.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Original source</a>`:"";
 const folder=n=>`<a class="back" style="color:inherit" href="#c/${encodeURIComponent(n)}">${n}</a>`;
-const row=p=>`<li><div class="paper"><a href="#p/${esc(p.id)}" style="color:inherit"><b>${esc(p.title)}</b></a><small>${esc(p.authors)} · ${esc(p.date)}${p.type==="preprint"?" · Preprint":""}</small><small>Potential (AI) ${p.potential??"not scored"} · ${p.cites??"?"} citations</small><details><summary>More</summary><small>${esc(p.place)}</small><small>${esc(p.short)}</small><small>${esc(p.why)}</small><small>Momentum: ${p.momentum??"?"} citations a month</small>${link(p.link)}</details><button class="back" data-save="${esc(p.id)}">${saved.some(x=>x.id===p.id)?"Remove":"Save"}</button></div></li>`;
-const section=(t,a)=>`<li><h3>${t}</h3><ul>${a.map(row).join("")||"<li>Nothing filed here.</li>"}</ul></li>`;
-
+const actions=p=>`<div class="acts"><button class="sum" data-sum="${esc(p.id)}">✦ Summarise with Gemini</button><button class="back" data-save="${esc(p.id)}">${saved.some(x=>x.id===p.id)?"Remove":"Save"}</button>${link(p.link)}</div><div class="out" aria-live="polite"></div>`;
+const row=p=>`<li><article class="paper"><h4><a href="#p/${esc(p.id)}">${esc(p.title)}</a></h4><small>${esc(p.authors)}</small><div class="chips"><span>${esc(p.date)}</span>${p.type==="preprint"?"<span>Preprint</span>":""}${p.cites!=null?`<span>${+p.cites} citations</span>`:""}${p.momentum!=null?`<span>${+p.momentum} a month</span>`:""}${p.potential!=null?`<span title="${esc(p.why)}">AI potential ${+p.potential}</span>`:""}</div><p>${esc(p.short)}</p>${actions(p)}</article></li>`;
+const section=(t,a)=>a.length?`<li><h3>${t}</h3><ul>${a.map(row).join("")}</ul></li>`:"";
 function sections(){
   const days=+$("days").value,key=$("sort").value,min=days?new Date(Date.now()-days*864e5).toISOString().slice(0,10):"";
   const a=shown.filter(p=>p.date>=min),used=new Set(),by=(k,x=a)=>{const r=[...x].filter(p=>!used.has(p.id)).sort((m,n)=>k==="date"?n.date.localeCompare(m.date):(n[k]??-1)-(m[k]??-1)).slice(0,key?30:4);r.forEach(p=>used.add(p.id));return r};
   $("list").innerHTML='<ul class="tree">'+(key?section("Sorted results",by(key)):
     section("Breakthrough watch",by("potential",a.filter(p=>p.potential!=null)))+section("Trending / popular",by("cites",a.filter(p=>p.cites)))+section("Emerging signals",by("momentum",a.filter(p=>p.potential>=55&&p.cites<10)))+section("Latest publications",by("date")))+"</ul>";
+  if(!a.length)$("list").textContent="No papers found for these filters.";
 }
 async function listing(title,query){
   const me=turn,at=location.hash,d0=NAMES.findIndex(n=>D[n].includes(title));
@@ -102,10 +107,9 @@ async function dossier(id){
   const me=turn;main.innerHTML="<p>Preparing the dossier…</p>";
   try{
     const d=await api("/api/summary?id="+encodeURIComponent(id));if(me!==turn)return;
-    const p={...d,id,short:d.abstract.slice(0,180),momentum:shown.find(x=>x.id===id)?.momentum};shown=[p,...shown.filter(x=>x.id!==id)];
+    const p={...d,id,short:d.abstract.slice(0,180)+"…",momentum:shown.find(x=>x.id===id)?.momentum};shown=[p,...shown.filter(x=>x.id!==id)];
     seen=[{id,title:d.title},...seen.filter(x=>x.id!==id)].slice(0,10);keep("seen",seen);
-    const part=(h,t)=>t?`<h4>${h}</h4><p>${esc(t)}</p>`:"";
-    main.innerHTML=`<button class="back" data-back>← Back</button><article class="prose"><h2>${esc(d.title)}</h2><p>${esc(d.authors)}<br>${esc(d.place)} · ${esc(d.date)} · ${esc(d.category)} · ${d.type==="preprint"?"Preprint, not peer reviewed":"Article"}</p><p>${link(d.link)} <button class="back" data-save="${esc(id)}">${saved.some(x=>x.id===id)?"Remove":"Save"}</button></p>${d.quick?"<p><i>Summaries below are AI-written from the abstract only.</i></p>":"<p>AI summary unavailable.</p>"}${part("Quick read",d.quick)}${part("Beginner explanation",d.beginner)}${part("The problem",d.problem)}${d.deep?`<details><summary>Deep dive</summary><p>${esc(d.deep)}</p></details>`:""}${part("Significance",d.significance)}${part("Possible applications",d.uses)}${part("Limits and open questions",d.limits)}<details ${d.quick?"":"open"}><summary>Original abstract</summary><p>${esc(d.abstract)}</p></details><h4>Related research</h4>${d.related.map(r=>`<p><a href="#p/${esc(r.id)}">${esc(r.title)}</a></p>`).join("")||"<p>None listed.</p>"}</article>`;
+    main.innerHTML=`<button class="back" data-back>← Back</button><article class="paper"><h2>${esc(d.title)}</h2><p>${esc(d.authors)}<br>${esc(d.place)} · ${esc(d.date)} · ${esc(d.category)}${d.type==="preprint"?" · Preprint, not peer reviewed":""}</p>${actions(p)}<h4>Original abstract</h4><p class="prose">${esc(d.abstract)}</p><h4>Related research</h4>${d.related.map(r=>`<p><a href="#p/${esc(r.id)}">${esc(r.title)}</a></p>`).join("")||"<p>None listed.</p>"}</article>`;
   }catch(e){if(me===turn)main.textContent="Couldn't load this paper: "+e.message}
 }
 function reading(){
@@ -113,28 +117,36 @@ function reading(){
   const draw=()=>{const q=$("find").value.toLowerCase();$("mine").innerHTML=saved.filter(p=>(p.title+(p.box||"")).toLowerCase().includes(q)).map(p=>row(p)+`<li><input data-box="${esc(p.id)}" value="${esc(p.box)}" placeholder="Collection name" aria-label="Collection"> <label><input type="checkbox" data-read="${esc(p.id)}" ${p.read?"checked":""}> Read</label></li>`).join("")||"<li>No saved files yet. Use Save on any paper.</li>"};
   $("find").oninput=draw;draw();
 }
-main.onclick=e=>{const d=e.target.closest("[data-drawer]");if(d)drawer=+d.dataset.drawer;if(e.target.closest("[data-back]"))depth>0?history.back():location.hash="";const b=e.target.closest("[data-save]");if(!b)return;const id=b.dataset.save,had=saved.some(p=>p.id===id);saved=had?saved.filter(p=>p.id!==id):[...saved,shown.find(p=>p.id===id)].filter(Boolean);keep("saved",saved);b.textContent=had?"Save":"Remove";if(location.hash==="#saved")reading()};
+async function summarise(b){
+  const out=b.closest(".paper").querySelector(".out");b.disabled=true;out.textContent="Gemini is reading the abstract…";
+  try{
+    const d=await api("/api/summary?ai=1&id="+encodeURIComponent(b.dataset.sum));if(d.aiError)throw Error(d.aiError);
+    const part=(h,t)=>t?`<h4>${h}</h4><p>${esc(t)}</p>`:"";
+    out.innerHTML=`<div class="prose">${part("Quick read",d.quick)}${part("In simple words",d.beginner)}<details><summary>Deep dive</summary>${part("The problem",d.problem)}${part("Method and findings",d.deep)}${part("Why it matters",d.significance)}${part("Possible uses",d.uses)}${part("Limits",d.limits)}</details><small>Written by Gemini from the abstract only.</small></div>`;b.hidden=true;
+  }catch(e){out.textContent="Couldn't summarise. "+e.message;b.disabled=false}
+}
+main.onclick=e=>{const g=e.target.closest("[data-sum]");if(g)return summarise(g);const d=e.target.closest("[data-drawer]");if(d)drawer=+d.dataset.drawer;if(e.target.closest("[data-back]"))depth>0?history.back():location.hash="";const b=e.target.closest("[data-save]");if(!b)return;const id=b.dataset.save,had=saved.some(p=>p.id===id);saved=had?saved.filter(p=>p.id!==id):[...saved,shown.find(p=>p.id===id)].filter(Boolean);keep("saved",saved);b.textContent=had?"Save":"Remove";if(location.hash==="#saved")reading()};
 main.onchange=e=>{const t=e.target,p=saved.find(x=>x.id===(t.dataset.box||t.dataset.read));if(!p)return;if(t.dataset.box)p.box=t.value;else p.read=t.checked;keep("saved",saved)};
 
 function show(i){
-  drawer=i;pull(i);
-  main.querySelectorAll("[data-d]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.d===i));
-  $("tray").innerHTML=i<0?"":`<div class="files">${D[NAMES[i]].map((n,k)=>`<a href="#c/${encodeURIComponent(n)}"><span><small>${(i+1)*100+k+1}</small>${n==="Artificial Intelligence"?"Artificial Intel.":n==="Emerging Technologies"?"Emerging Tech":n}</span></a>`).join("")}</div><div class="front2"><b>${NAMES[i]}</b><button aria-label="Close drawer">✕ Close</button></div>`;
-  if(i>=0)$("tray").querySelector("button").onclick=()=>show(-1);
+  drawer=i;pull(i);main.classList.toggle("open",i>=0);$("shut").hidden=i<0;
+  $("shut").textContent=i<0?"":"✕ Close "+NAMES[i];
+  $("fields").innerHTML=i<0?"":D[NAMES[i]].map(folder).join("");
 }
 function home(){
-  main.innerHTML=`<h1>THE STRANGE INDEX</h1><p>An archive of things humanity has tried to understand.</p><p class="note">open a drawer, pull a file</p><div class="desk"><div id="scene"></div><div id="tray"></div></div><div class="tags sr">${NAMES.map((n,i)=>`<button class="back" data-d="${i}">Open ${n}</button>`).join("")}</div>`;
-  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>show(+b.dataset.d===drawer?-1:+b.dataset.d));
+  main.innerHTML=`<h1>THE STRANGE INDEX</h1><p>An archive of things humanity has tried to understand.</p><div class="desk"><div id="scene"></div><button class="back" id="shut" hidden></button></div><div class="tags sr">${NAMES.map((n,i)=>`<button class="back" data-d="${i}">Open ${n}</button>`).join("")}<span id="fields"></span></div>`;
+  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>show(+b.dataset.d));
+  $("shut").onclick=()=>show(-1);
   if(stage){$("scene").replaceWith(stage);show(drawer);return}
   stage=$("scene");show(drawer);
-  import("./cabinet.js").then(m=>{pull=m.cabinet(stage,NAMES,i=>show(i===drawer?-1:i));pull(drawer)}).catch(()=>{stage.textContent="3D view unavailable. Use the drawer buttons.";main.querySelector(".sr").classList.add("on")});
+  import("./cabinet.js").then(m=>{pull=m.cabinet(stage,NAMES,NAMES.map(n=>D[n]),show,n=>location.hash="c/"+encodeURIComponent(n));pull(drawer)}).catch(()=>{stage.textContent="3D view unavailable. Use the drawer buttons.";main.querySelector(".sr").classList.add("on")});
 }
 onkeydown=e=>{if(e.key==="Escape"&&!location.hash.slice(1))show(-1)};
 const ABOUT="Papers and citation counts come from OpenAlex. Momentum is citations per month since publication. Breakthrough potential and summaries are AI estimates made from abstracts only, so check the original. Each list is a small keyword sample from the past year, not a full survey.";
 $("foot").innerHTML=`<b>THE STRANGE INDEX</b><p>An archive of things humanity has tried to understand.</p><p><a href="#">Archive</a><a href="#trending">Trending research</a><a href="#saved">Reading list</a></p><p>${NAMES.map(n=>`<a href="#t/${DIV[n]}">${n}</a>`).join("")}</p><p><a href="#about">About, methodology and sources</a><a href="#about">Contact</a></p><p>© 2026 The Strange Index · Archive edition 4 · File remains open.</p>`;
 function route(){
   turn++;const h=location.hash.slice(1),k=h.slice(0,2);let v="";try{v=decodeURIComponent(h.slice(2))}catch{}
-  document.body.className=h?"":"home";depth++;document.querySelectorAll("nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+h));$("foot").hidden=!h;scrollTo(0,0);
+  document.body.className=h?"":"home";main.classList.remove("open");depth++;document.querySelectorAll("nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+h));$("foot").hidden=!h;scrollTo(0,0);
   if(!h)home();else if(h==="trending")listing("Trending research");
   else if(k==="t/")listing("Trending: "+(NAMES.find(n=>DIV[n]===v)||""),"div="+encodeURIComponent(v));
   else if(k==="c/"||k==="s/")listing(v,"q="+encodeURIComponent(v));
