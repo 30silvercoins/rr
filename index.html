@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Research Radar</title>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Homemade+Apple&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3f1ea;--ink:#111;--blue:#24346b;--red:#c92f27;--teal:#48b5a6;--manila:#ecdda9;--steel:#c3c9bd}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.6 "Courier Prime",monospace;background:var(--paper) linear-gradient(#24346b12 1px,transparent 1px) 0 0/28px 28px;background-image:linear-gradient(#24346b12 1px,transparent 1px),linear-gradient(90deg,#24346b12 1px,transparent 1px)}
+header,main{max-width:68rem;margin:auto;padding:1.5rem}
+h1{font-size:clamp(1.8rem,6vw,4rem);margin:0;background:var(--ink);color:var(--paper);display:inline-block;padding:0 .4em;letter-spacing:.12em}
+.note{font:1rem/2.2 "Homemade Apple",cursive;color:var(--blue)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.stage{perspective:1300px;display:flex;justify-content:center;padding:1rem 0 5rem}
+.drawer{position:relative;width:min(34rem,86vw);height:31rem;transform-style:preserve-3d;transform:rotateX(-14deg) rotateY(var(--turn,0deg));transition:transform .4s}
+.folder{position:absolute;left:4%;width:92%;height:15rem;top:calc(var(--i)*2.6rem + 2rem);transform:translateZ(calc(var(--i)*22px - 80px));border:1.5px solid var(--ink);border-radius:10px;background:var(--manila);padding:0}
+.folder span{position:absolute;bottom:100%;left:calc(var(--i)%3*31% + 3%);width:33%;padding:.25rem;border:1.5px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;background:inherit;font-size:clamp(.65rem,2.4vw,.85rem);white-space:nowrap}
+.folder:hover,.folder:focus-visible{background:var(--red);color:#fff;translate:0 -2rem}
+.folder{transition:translate .25s,background .25s}
+.front,.side{position:absolute;bottom:0;height:11rem;background:var(--steel);border:1.5px solid var(--ink)}
+.front{left:-2%;width:104%;transform:translateZ(95px);pointer-events:none;display:grid;place-content:center;justify-items:center;gap:1rem}
+.front b{background:var(--paper);border:3px double var(--ink);padding:.2rem 1rem}
+.front i{width:8rem;height:2rem;border:4px solid #555;border-top:0;border-radius:0 0 20px 20px}
+.side{width:185px;left:-2%;transform-origin:left;transform:translateZ(95px) rotateY(90deg);filter:brightness(.8)}
+.side.r{left:102%}
+.tree,.tree ul{list-style:none;padding-left:1.4rem}
+.tree li{border-left:1.5px solid var(--ink);padding:.35rem 0 .35rem 1.4rem;position:relative}
+.tree li:before{content:"";position:absolute;left:0;top:1.2rem;width:1rem;border-top:1.5px solid}
+.tree li:last-child{border-image:linear-gradient(var(--ink) 1.2rem,transparent 0) 1}
+.tree h3{margin:0;display:inline-block;background:var(--ink);color:var(--paper);padding:0 .6rem;font-size:1rem}
+.paper{background:var(--paper);border:1.5px solid var(--ink);border-radius:8px;text-align:left;width:100%;padding:.6rem .8rem;display:flex;gap:1rem;justify-content:space-between}
+.paper:hover{background:var(--manila)}.paper small{white-space:nowrap}
+dialog{margin:0 0 0 auto;height:100%;max-height:100%;width:min(34rem,100%);border:0;border-left:2px solid var(--ink);padding:1.5rem;background:var(--paper)}
+dialog::backdrop{background:#48b5a666;backdrop-filter:blur(3px) grayscale(1)}
+dialog h2{font-size:1.2rem;background:var(--teal);padding:.8rem}
+dialog h4{margin:1.2rem 0 0;border-bottom:1px dashed}
+.back{background:none;border:1.5px solid var(--ink);padding:.3rem .8rem}
+[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#home{display:block;padding:0;perspective:none}#scene{height:72vh;min-height:22rem;border:1.5px solid var(--ink)}#scene canvas{display:block}
+.tags,.bar{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.bar input{font:inherit;padding:.4rem;flex:1;min-width:10rem}
+.row{display:flex;gap:.5rem;width:100%}.paper{display:block}.paper small{display:block;white-space:normal;color:#555}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body>
+<header><h1>RESEARCH RADAR</h1><p class="note">what is the world working on today?</p>
+<form class="bar" id="search"><input id="term" aria-label="Search all research" placeholder="Search all research"><button class="back">Search</button><button class="back" type="button" onclick="location.hash='saved'">Reading list</button></form></header>
+<main>
+<div id="home"><div id="scene"></div><nav class="tags" id="tags" aria-label="Research drawers"></nav></div>
+<section id="page" hidden><button class="back" onclick="location.hash=''">Back to the cabinet</button><h2 id="name"></h2><div id="list" aria-live="polite"></div></section>
+</main>
+<dialog id="sheet"><button class="back" onclick="sheet.close()">Close file</button><div id="body"></div></dialog>
+<script type="module">
+const NAMES=["Artificial intelligence","Machine learning","Robotics","Quantum computing","Neuroscience","Biotechnology","Materials science","Climate energy","Computer science","Mathematics","Physics","Astronomy","Medicine","Cybersecurity","Emerging technology"];
+const $=id=>document.getElementById(id), sheet=$("sheet");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async u=>{const r=await fetch(u),d=await r.json();if(!r.ok)throw Error(d.error);return d};
+const go=t=>location.hash="f/"+encodeURIComponent(t);
+let saved=[];try{saved=JSON.parse(localStorage.getItem("saved"))||[]}catch{}
+let shown=[];
+NAMES.forEach(n=>{const b=document.createElement("button");b.className="back";b.textContent=n;b.onclick=()=>go(n);$("tags").append(b)});
+$("search").onsubmit=e=>{e.preventDefault();const t=$("term").value.trim();if(t)go(t)};
+document.fonts.load("bold 40px 'Courier Prime'").catch(()=>{}).then(()=>import("./cabinet.js")).then(m=>m.cabinet($("scene"),NAMES,go)).catch(()=>$("scene").hidden=true);
+
+const row=p=>`<li><div class="row"><button class="paper" data-id="${esc(p.id)}">${esc(p.title)}<small>${esc(p.authors)}. ${esc(p.place)}. ${esc(p.date)}, ${p.type==="preprint"?"preprint, not peer reviewed":"article"}</small><small>Potential (AI estimate): ${p.potential??"not scored"}. Momentum: ${+p.momentum} citations a month (${+p.cites} total)</small><small>${esc(p.why)}</small></button><button class="back" data-save="${esc(p.id)}">${saved.some(s=>s.id===p.id)?"Saved":"Save"}</button></div></li>`;
+const tree=groups=>'<ul class="tree">'+groups.map(([g,ps])=>`<li><h3>${g}</h3><ul>${ps.map(row).join("")||"<li>Nothing filed here.</li>"}</ul></li>`).join("")+"</ul>";
+
+async function route(){
+  const hash=location.hash.slice(1);sheet.close();$("home").hidden=!!hash;$("page").hidden=!hash;
+  if(!hash)return;
+  if(hash==="saved"){$("name").textContent="Reading list";shown=saved;$("list").innerHTML=tree([["Saved in this browser",saved]]);return}
+  let term="";try{term=decodeURIComponent(hash.slice(2))}catch{}
+  $("name").textContent=term;$("list").textContent="Retrieving files and scoring them. This can take a minute.";
+  try{
+    const ps=await api("/api/papers?q="+encodeURIComponent(term));if(location.hash.slice(1)!==hash)return;
+    shown=ps;const by=(k,a=ps)=>[...a].sort((x,y)=>(y[k]??-1)-(x[k]??-1)).slice(0,6);
+    $("list").innerHTML=tree([["Breakthrough watch",by("potential",ps.filter(p=>p.potential!=null))],["Trending research",by("momentum",ps.filter(p=>p.cites))],["Emerging signals",by("potential",ps.filter(p=>p.potential>=55&&p.cites<3))],["Latest publications",[...ps].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8)]]);
+  }catch(e){$("list").textContent="Couldn't open this drawer: "+e.message+". Go back and try again."}
+}
+let current;
+$("list").onclick=async e=>{
+  const s=e.target.closest("[data-save]");
+  if(s){const id=s.dataset.save,had=saved.some(p=>p.id===id);saved=had?saved.filter(p=>p.id!==id):[...saved,shown.find(p=>p.id===id)];try{localStorage.setItem("saved",JSON.stringify(saved))}catch{}s.textContent=had?"Save":"Saved";return}
+  const b=e.target.closest(".paper");if(!b)return;
+  const id=current=b.dataset.id,p=shown.find(x=>x.id===id),head=`<h2>${esc(p.title)}</h2><p>${esc(p.authors)}</p>`;
+  $("body").innerHTML=head+"Preparing the dossier…";sheet.showModal();
+  try{
+    const d=await api("/api/summary?id="+id);if(id!==current)return;
+    const parts=[["Quick read",d.quick],["Beginner explanation",d.beginner],["The problem",d.problem],["Deep dive: method and findings",d.deep],["Possible uses",d.uses],["Limits and open questions",d.limits],["Original abstract",d.abstract]].filter(x=>x[1]);
+    $("body").innerHTML=head+parts.map(([h,t])=>`<h4>${h}</h4><p>${esc(t)}</p>`).join("")+(/^https?:/.test(d.link)?`<a href="${esc(d.link)}" target="_blank" rel="noopener">Read the original publication</a>`:"");
+  }catch(err){if(id===current)$("body").innerHTML=head+"Couldn't load this file: "+esc(err.message)}
+};
+onhashchange=route;route();
+</script></body></html>
