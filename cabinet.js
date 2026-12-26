@@ -1,86 +1,76 @@
 import * as THREE from "three";
 
 export function cabinet(el, names, open) {
-  const W = el.clientWidth, H = el.clientHeight, small = W < 700;
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.setSize(W, H);
-  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.toneMapping = THREE.ACESFilmicToneMapping; el.append(r.domElement);
-  const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(32, W / H, .1, 100);
-  const dist = 19;
-
-  // procedural grain, reused for surface relief and roughness
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d"); g.fillStyle = "#aaa"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${i % 2 ? "0,0,0" : "255,255,255"},${Math.random() * .2})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 40, 1); }
-  const grain = new THREE.CanvasTexture(c);
-  const mat = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, roughnessMap: grain, bumpMap: grain, bumpScale: .8 });
-  const steel = mat("#8e998a", .6, .55), face = mat("#a3ad9c", .55, .5), dark = mat("#23292a", .7, .6), chrome = mat("#d5d8d4", .25, 1);
-  const manila = mat("#dcc47f", 1), red = mat("#b5251d", .85), floor = new THREE.ShadowMaterial({ opacity: .18 });
-  const box = (w, h, d, m, x, y, z, to = scene) => {
-    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o;
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  el.append(r.domElement);
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 100);
+  cam.position.set(-13, 12, 18); cam.lookAt(0, -.3, 1);
+  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const shell = mat("#b9c0ae"), face = mat("#c8cdbb"), dark = mat("#2f4245"), metal = mat("#dfe3dc"), manila = mat("#ecd590"), red = mat("#c62f22");
+  const ink = new THREE.LineBasicMaterial({ color: "#2b2a26" });
+  const add = (geo, m, x, y, z, to = scene) => {
+    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
+    o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), ink)); to.add(o); return o;
   };
-  box(40, .2, 30, floor, 0, -4.55, 0);
-  box(4.3, .6, 4, dark, 0, -4.15, 0);
-  box(.15, 7.6, 4.1, steel, -2.15, -.05, 0); box(.15, 7.6, 4.1, steel, 2.15, -.05, 0);
-  box(4.3, 7.6, .15, steel, 0, -.05, -2); box(4.45, .25, 4.2, steel, 0, 3.85, 0);
-  for (const y of [-3.8, -1.3, 1.2]) box(4.3, .1, 4.1, dark, 0, y, 0);
-  box(.06, .5, .4, chrome, -2.25, 2.4, 1);
+  const box = (w, h, d, m, x, y, z, to) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, to);
+  box(4.3, .7, 4, dark, 0, -4.2, 0);
+  box(.15, 7.7, 4.1, shell, -2.15, 0, 0); box(.15, 7.7, 4.1, shell, 2.15, 0, 0);
+  box(4.3, 7.7, .1, shell, 0, 0, -2); box(4.45, .25, 4.2, shell, 0, 3.95, 0);
+  box(1.8, .03, 1.6, face, .7, 4.1, .6); box(1.6, .08, .15, metal, .7, 4.14, 1.6);
+  box(.1, .5, .42, metal, -2.27, 2.5, .9);
+  for (const y of [-.6, -1.6]) box(.05, .12, .12, dark, -2.24, y, .2);
 
   const drawers = names.map((name, i) => {
-    const d = new THREE.Group(); d.position.y = 2.45 - i * 2.5; d.userData = { name, i };
-    box(4.05, 2.35, .2, face, 0, 0, 2.1, d);
-    for (const x of [-1.95, 1.95]) box(.08, 1.4, 3.8, steel, x, -.4, .1, d);
-    box(3.9, .08, 3.8, steel, 0, -1.08, .1, d);
-    for (let k = 0; k < 14; k++) {
-      const z = 1.8 - k * .25;
-      box(3.7, 1.7, .04, manila, 0, -.2, z, d);
-      box(.9, .3, .04, k % 3 ? manila : red, ((k % 4) - 1.5) * .85, .78, z, d);
+    const d = new THREE.Group(); d.position.set(0, 2.5 - i * 2.5, .9); d.userData = { name, i };
+    box(4.05, 2.3, .22, face, 0, 0, 2.15, d);
+    for (const x of [-1.93, 1.93]) { box(.06, 1.1, 3.9, shell, x, -.55, .1, d); box(.1, .14, 3.9, metal, x * 1.02, -.35, .1, d); }
+    box(3.8, .06, 3.9, shell, 0, -1.08, .1, d);
+    for (let k = 0; k < 12; k++) {
+      const z = 1.85 - k * .3;
+      box(3.6, 1.7, .05, manila, 0, -.22, z, d);
+      if (k % 2) box(1.1, .36, .06, k % 3 ? red : metal, ((k % 3) - 1) * 1.1, .8, z, d);
     }
-    const l = document.createElement("canvas"); l.width = 512; l.height = 160;
-    const t = l.getContext("2d"); t.fillStyle = "#eee5ca"; t.fillRect(0, 0, 512, 160);
-    t.fillStyle = "#1c1a16"; t.textAlign = "center"; t.font = "bold 58px 'Courier Prime', monospace";
-    t.fillText(name.toUpperCase(), 256, 78, 480); t.font = "30px monospace"; t.fillText("DRAWER 0" + (i + 1) + "", 256, 130);
-    const tex = new THREE.CanvasTexture(l); tex.colorSpace = THREE.SRGBColorSpace;
-    box(1.9, .68, .06, chrome, 0, .45, 2.23, d);
-    d.userData.lamp = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: "#ffd9a0", emissiveIntensity: 0, roughness: .9 });
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.76, .55), d.userData.lamp); plate.position.set(0, .45, 2.27); d.add(plate);
-    const curve = new THREE.CatmullRomCurve3([[-.75, -.25, 2.2], [-.65, -.35, 2.55], [.65, -.35, 2.55], [.75, -.25, 2.2]].map(p => new THREE.Vector3(...p)));
-    const h = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, .09, 12), chrome); h.castShadow = true; d.add(h);
+    const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+    const t = c.getContext("2d"); t.fillStyle = "#f3ead0"; t.fillRect(0, 0, 512, 128);
+    t.fillStyle = "#1c1a16"; t.textAlign = "center"; t.textBaseline = "middle"; t.font = "bold 62px 'Courier Prime', monospace";
+    t.fillText(name.toUpperCase(), 256, 68, 490);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    box(2.7, .78, .06, metal, 0, .45, 2.29, d);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .62), new THREE.MeshBasicMaterial({ map })); label.position.set(0, .45, 2.33); d.add(label);
+    const curve = new THREE.CatmullRomCurve3([[-.8, -.3, 2.25], [-.65, -.45, 2.62], [.65, -.45, 2.62], [.8, -.3, 2.25]].map(p => new THREE.Vector3(...p)), false, "catmullrom", .2);
+    add(new THREE.TubeGeometry(curve, 40, .1, 10), metal, 0, 0, 0, d);
     scene.add(d); return d;
   });
 
-  scene.add(new THREE.HemisphereLight("#fff4dc", "#3a3428", 1.3));
-  const sun = new THREE.DirectionalLight("#fff0d0", 2.6); sun.position.set(-7, 10, 12);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .03;
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8 }); scene.add(sun);
-  const rim = new THREE.DirectionalLight("#7fd8cc", 1.5); rim.position.set(9, 3, -5); scene.add(rim);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .2, color: "#3a4a60" }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -4.56; floor.receiveShadow = true; scene.add(floor);
+  scene.add(new THREE.HemisphereLight("#fffaf0", "#7c8a86", 2.2));
+  const sun = new THREE.DirectionalLight("#fff3da", 1.4); sun.position.set(4, 12, 10); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .04;
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 }); scene.add(sun);
 
-  const ray = new THREE.Raycaster(), m = new THREE.Vector2(); let hot, picked, px = 0, py = 0;
+  const ray = new THREE.Raycaster(), m = new THREE.Vector2(); let hot, picked;
   const pick = e => {
     const b = r.domElement.getBoundingClientRect();
-    m.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2);
-    ray.setFromCamera(m, cam);
-    let o = ray.intersectObjects(drawers, true)[0]?.object;
+    m.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(m, cam);
+    let o = ray.intersectObjects(drawers, true).find(h => h.object.isMesh)?.object;
     while (o && !o.userData.name) o = o.parent;
     return o;
   };
-  r.domElement.onpointermove = e => { hot = pick(e); r.domElement.style.cursor = hot ? "pointer" : ""; r.domElement.title = hot ? "Open " + hot.userData.name : ""; px = m.x; py = m.y; };
-  r.domElement.onclick = e => { const d = pick(e); if (!d) return; picked = d; open(d.userData.i); };
+  r.domElement.onpointermove = e => { hot = pick(e); r.domElement.style.cursor = hot ? "pointer" : ""; r.domElement.title = hot ? "Open " + hot.userData.name : ""; };
+  r.domElement.onpointerleave = () => hot = null;
+  r.domElement.onclick = e => { const d = pick(e); if (d) open(d.userData.i); };
   r.setAnimationLoop(() => {
     if (!el.offsetParent) return;
-    for (const d of drawers) {
-      const goal = d === picked ? 2.8 : d === hot ? .45 : 0;
-      d.position.z += (goal - d.position.z) * (calm ? 1 : .1);
-      d.userData.lamp.emissiveIntensity = d === hot || d === picked ? .35 : 0;
-    }
-    const a = calm ? .55 : .55 + px * .08;
-    cam.position.set(Math.sin(a) * dist, 7 + 0, Math.cos(a) * dist); cam.lookAt(0, -.4, .8);
+    for (const d of drawers) { const goal = d === picked ? 3.1 : d === hot ? 1.45 : .9; d.position.z += (goal - d.position.z) * (calm ? 1 : .12); }
     r.render(scene, cam);
   });
-  new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; cam.aspect = w / h; cam.zoom = Math.min(1, cam.aspect / .8); cam.updateProjectionMatrix(); r.setSize(w, h); }).observe(el);
+  new ResizeObserver(() => {
+    const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    const half = Math.max(5.7, 4.6 * h / w);
+    Object.assign(cam, { left: -half * w / h, right: half * w / h, top: half, bottom: -half }); cam.updateProjectionMatrix(); r.setSize(w, h);
+  }).observe(el);
   return i => { picked = drawers[i] || null; };
 }
